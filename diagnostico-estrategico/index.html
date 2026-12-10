@@ -149,6 +149,8 @@ document.querySelectorAll("[data-agendar]").forEach(function (botao) {
     // repassa os parâmetros do anúncio (utm) para o Calendly
     new URLSearchParams(location.search).forEach(function (v, k) { url.searchParams.set(k, v); });
     botao.href = url.toString();
+    // avisa a Meta que alguém clicou para agendar (evento Lead)
+    botao.addEventListener("click", function () { if (window.fbq) { fbq("track", "Lead"); } });
   } else {
     botao.addEventListener("click", function (e) {
       e.preventDefault();
