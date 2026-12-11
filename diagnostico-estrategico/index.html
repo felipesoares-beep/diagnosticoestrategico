@@ -88,13 +88,11 @@ h1 em{font-style:normal;color:var(--bronze)}
 .botao:active{transform:translateY(1px)}
 .botao:focus-visible{outline:3px solid var(--branco);outline-offset:3px}
 .apoio{font-size:13px;color:var(--suave);margin-top:10px}
-.aviso-link{font-size:13px;color:var(--bronze);margin-top:8px}
 @media (min-width:720px){.botao{font-size:20px;padding:21px 24px}.chamada{padding-block:28px 8px}}
 </style>
 <section class="wrap chamada">
   <a class="botao" id="botao-principal" data-agendar href="#">Agendar minha conversa</a>
   <p class="apoio">Você responde algumas perguntas e escolhe o dia e o horário.</p>
-  <p class="aviso-link" hidden>O link do Calendly ainda não foi adicionado.</p>
 </section>
 
 <style>
@@ -137,26 +135,222 @@ footer.wrap{padding-block:28px 96px;font-size:12px;color:var(--suave)}
   <a class="botao" data-agendar href="#">Agendar minha conversa</a>
 </div>
 
-<script>
-// Cole o link do Calendly entre as aspas
-var CALENDLY = "https://calendly.com/felipesoares-potencialmidia/45min";
+<style>
+.modal{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.78)}
+.modal[hidden]{display:none}
+.caixa{position:relative;width:100%;max-width:560px;max-height:94vh;overflow-y:auto;background:#0d1412;border:1px solid var(--marrom);border-top:3px solid var(--bronze);border-radius:16px 16px 0 0;padding:22px 18px calc(18px + env(safe-area-inset-bottom));text-align:left}
+@media (min-width:720px){.modal{align-items:center;padding:24px}.caixa{border-radius:16px;padding:28px 28px 24px}}
+.fechar{position:absolute;top:10px;right:10px;width:40px;height:40px;border:0;border-radius:50%;background:transparent;color:var(--suave);font-size:26px;line-height:1;cursor:pointer}
+.fechar:focus-visible{outline:2px solid var(--bronze)}
+.passo{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--bronze);margin-bottom:6px}
+.caixa h3{font-family:Montserrat,sans-serif;font-weight:800;font-size:20px;line-height:1.25;margin:0 36px 6px 0}
+.caixa .apoio{font-size:13.5px;color:var(--suave);margin-bottom:16px}
+.campo{display:block;margin-bottom:12px}
+.campo span{display:block;font-size:13px;font-weight:600;margin-bottom:5px}
+.campo input,.campo select,.campo textarea{width:100%;font:inherit;font-size:16px;color:var(--branco);background:#151f1c;border:1px solid #2c3a36;border-radius:10px;padding:12px 13px}
+.campo textarea{min-height:92px;resize:vertical}
+.campo select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--bronze) 50%),linear-gradient(135deg,var(--bronze) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 12px) 50%;background-size:6px 6px;background-repeat:no-repeat}
+.campo input:focus,.campo select:focus,.campo textarea:focus{outline:none;border-color:var(--bronze)}
+.campo.erro input,.campo.erro select,.campo.erro textarea{border-color:#e0694f}
+.msg-erro{font-size:12.5px;color:#f08a73;margin-top:4px}
+.caixa .botao{margin-top:6px;border:0;cursor:pointer;font-family:Montserrat,sans-serif}
+.caixa .botao[disabled]{opacity:.7;cursor:wait}
+.privacidade{font-size:11.5px;color:#8fa19c;text-align:center;margin-top:10px}
+#etapa-agenda .calendly-inline-widget{min-width:280px;height:680px;border-radius:10px;overflow:hidden;background:#fff}
+.confirmado{text-align:center;padding:18px 4px}
+.confirmado h3{margin:0 0 8px}
+body.travado{overflow:hidden}
+</style>
 
-var aviso = document.querySelector(".aviso-link");
-document.querySelectorAll("[data-agendar]").forEach(function (botao) {
-  if (CALENDLY) {
-    var url = new URL(CALENDLY);
-    // repassa os parâmetros do anúncio (utm) para o Calendly
-    new URLSearchParams(location.search).forEach(function (v, k) { url.searchParams.set(k, v); });
-    botao.href = url.toString();
-    // avisa a Meta que alguém clicou para agendar (evento Lead)
-    botao.addEventListener("click", function () { if (window.fbq) { fbq("track", "Lead"); } });
-  } else {
-    botao.addEventListener("click", function (e) {
-      e.preventDefault();
-      aviso.hidden = false;
-      aviso.scrollIntoView({ block: "center", behavior: "smooth" });
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
+  <div class="caixa">
+    <button type="button" class="fechar" id="fechar" aria-label="Fechar">&times;</button>
+
+    <form id="etapa-form" novalidate>
+      <p class="passo">Passo 1 de 2</p>
+      <h3 id="modal-titulo">Conte um pouco sobre o seu negócio</h3>
+      <p class="apoio">Leva menos de 1 minuto. Em seguida você escolhe o dia e o horário da conversa.</p>
+
+      <label class="campo"><span>Seu nome</span><input name="nome" autocomplete="name" maxlength="80" required></label>
+      <label class="campo"><span>WhatsApp com DDD</span><input name="telefone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="(11) 99999-9999" required></label>
+      <label class="campo"><span>E-mail</span><input name="email" type="email" autocomplete="email" maxlength="120" required></label>
+      <label class="campo"><span>Faturamento mensal do seu negócio</span>
+        <select name="faturamento" required>
+          <option value="">Selecione</option>
+          <option>Até R$ 25 mil</option>
+          <option>De R$ 25 mil a R$ 50 mil</option>
+          <option>De R$ 50 mil a R$ 100 mil</option>
+          <option>Acima de R$ 100 mil</option>
+        </select>
+      </label>
+      <label class="campo"><span>Hoje, qual é o maior desafio para crescer o seu negócio?</span><textarea name="desafio" maxlength="1500" required></textarea></label>
+
+      <button class="botao" type="submit" id="enviar">Continuar para o agendamento</button>
+      <p class="privacidade">Seus dados ficam só com a Potencial Mídia e são usados para preparar a sua conversa.</p>
+    </form>
+
+    <div id="etapa-agenda" hidden>
+      <p class="passo">Passo 2 de 2</p>
+      <h3>Escolha o dia e o horário</h3>
+      <p class="apoio">A conversa é por vídeo, com o Felipe.</p>
+      <div id="calendly-area"></div>
+    </div>
+
+    <div id="etapa-ok" class="confirmado" hidden>
+      <p class="passo">Agendado</p>
+      <h3>Pronto, sua conversa está marcada</h3>
+      <p class="apoio">Você vai receber a confirmação por e-mail com o link da chamada.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+var CALENDLY = "https://calendly.com/felipesoares-potencialmidia/45min";
+// Firebase do sistema da Potencial (CRM): coleção "leads", a mesma do Funil de atendimento
+var CRM_URL = "https://firestore.googleapis.com/v1/projects/potencial-sistema/databases/(default)/documents/leads";
+
+var params = new URLSearchParams(location.search);
+var modal = document.getElementById("modal");
+var form = document.getElementById("etapa-form");
+var agenda = document.getElementById("etapa-agenda");
+var ok = document.getElementById("etapa-ok");
+var dados = null;
+var agendou = false;
+var ultimoFoco = null;
+
+function abrir(e) {
+  if (e) e.preventDefault();
+  ultimoFoco = document.activeElement;
+  modal.hidden = false;
+  document.body.classList.add("travado");
+  if (!dados) setTimeout(function () { form.querySelector("input").focus(); }, 50);
+  if (window.fbq) fbq("trackCustom", "AbriuFormulario");
+}
+function fechar() {
+  modal.hidden = true;
+  document.body.classList.remove("travado");
+  if (ultimoFoco) ultimoFoco.focus();
+}
+document.querySelectorAll("[data-agendar]").forEach(function (b) {
+  b.setAttribute("href", CALENDLY); // se o script falhar, o botão ainda leva ao Calendly
+  b.addEventListener("click", abrir);
+});
+document.getElementById("fechar").addEventListener("click", fechar);
+modal.addEventListener("click", function (e) { if (e.target === modal) fechar(); });
+document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !modal.hidden) fechar(); });
+
+// máscara simples de telefone
+var tel = form.elements.telefone;
+tel.addEventListener("input", function () {
+  var d = tel.value.replace(/\D/g, "").slice(0, 11);
+  var r = d;
+  if (d.length > 2) r = "(" + d.slice(0, 2) + ") " + d.slice(2);
+  if (d.length > 7) r = "(" + d.slice(0, 2) + ") " + d.slice(2, d.length - 4) + "-" + d.slice(-4);
+  tel.value = r;
+});
+
+function marcarErro(campo, texto) {
+  var label = campo.closest(".campo");
+  label.classList.add("erro");
+  var m = label.querySelector(".msg-erro");
+  if (!m) { m = document.createElement("p"); m.className = "msg-erro"; label.appendChild(m); }
+  m.textContent = texto;
+}
+function limparErros() {
+  form.querySelectorAll(".campo").forEach(function (c) {
+    c.classList.remove("erro");
+    var m = c.querySelector(".msg-erro"); if (m) m.remove();
+  });
+}
+function validar() {
+  limparErros();
+  var f = form.elements, primeiro = null;
+  function falha(c, t) { marcarErro(c, t); if (!primeiro) primeiro = c; }
+  if (f.nome.value.trim().length < 2) falha(f.nome, "Escreva o seu nome.");
+  if (f.telefone.value.replace(/\D/g, "").length < 10) falha(f.telefone, "Coloque o WhatsApp com DDD.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.value.trim())) falha(f.email, "Confira o e-mail.");
+  if (!f.faturamento.value) falha(f.faturamento, "Escolha uma faixa.");
+  if (f.desafio.value.trim().length < 3) falha(f.desafio, "Conte em poucas palavras.");
+  if (primeiro) primeiro.focus();
+  return !primeiro;
+}
+
+function utms() {
+  var lista = [];
+  ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"].forEach(function (k) {
+    if (params.get(k)) lista.push(k + ": " + params.get(k));
+  });
+  return lista;
+}
+
+function enviarCRM(d) {
+  var agora = Date.now();
+  var notas = [
+    "Faturamento mensal: " + d.faturamento,
+    "Maior desafio: " + d.desafio,
+    "Veio da página do Diagnóstico Estratégico (VSL)."
+  ].concat(utms()).join("\n").slice(0, 3000);
+  function txt(v) { return { stringValue: String(v || "") }; }
+  function num(v) { return { integerValue: String(v) }; }
+  var doc = { fields: {
+    nome: txt(d.nome), contato: txt(d.nome), telefone: txt(d.telefone), email: txt(d.email),
+    instagram: txt(""), servico: txt("Método Potencializa"), valor: num(0),
+    origem: txt(params.get("utm_source") || params.get("fbclid") ? "Meta Ads" : "Site"),
+    etapa: txt("novo"), responsavelId: txt(""), proximoContato: txt(""), notas: txt(notas),
+    fechadoEm: txt(""), criadoPor: txt("pagina-diagnostico"), criadoEm: num(agora), ordem: num(agora), atualizadoEm: num(agora)
+  } };
+  return fetch(CRM_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(doc), keepalive: true })
+    .then(function (r) { return r.ok; }).catch(function () { return false; });
+}
+
+function abrirAgenda(d) {
+  form.hidden = true;
+  agenda.hidden = false;
+  var area = document.getElementById("calendly-area");
+  area.innerHTML = "";
+  var url = new URL(CALENDLY);
+  url.searchParams.set("hide_gdpr_banner", "1");
+  var u = {};
+  ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"].forEach(function (k) {
+    var v = params.get(k); if (v) u[k.replace("utm_", "utm").replace(/_(\w)/, function (m, l) { return l.toUpperCase(); })] = v;
+  });
+  var ini = function () {
+    window.Calendly.initInlineWidget({
+      url: url.toString(), parentElement: area,
+      prefill: { name: d.nome, email: d.email },
+      utm: { utmSource: params.get("utm_source") || "", utmMedium: params.get("utm_medium") || "", utmCampaign: params.get("utm_campaign") || "", utmContent: params.get("utm_content") || "", utmTerm: params.get("utm_term") || "" }
     });
+  };
+  if (window.Calendly) ini();
+  else {
+    var s = document.createElement("script");
+    s.src = "https://assets.calendly.com/assets/external/widget.js";
+    s.async = true; s.onload = ini;
+    s.onerror = function () { area.innerHTML = '<a class="botao" href="' + url.toString() + '" target="_blank" rel="noopener">Abrir a agenda</a>'; };
+    document.head.appendChild(s);
   }
+  agenda.scrollIntoView({ block: "start" });
+}
+
+form.addEventListener("submit", function (e) {
+  e.preventDefault();
+  if (!validar()) return;
+  var f = form.elements;
+  dados = { nome: f.nome.value.trim(), telefone: f.telefone.value.trim(), email: f.email.value.trim(), faturamento: f.faturamento.value, desafio: f.desafio.value.trim() };
+  var botao = document.getElementById("enviar");
+  botao.disabled = true; botao.textContent = "Enviando...";
+  // formulário preenchido: evento próprio, não é o Lead da campanha
+  if (window.fbq) fbq("track", "CompleteRegistration", { content_name: "Formulario Diagnostico" });
+  enviarCRM(dados).then(function () { abrirAgenda(dados); });
+});
+
+// Agendamento concluído no Calendly: aqui dispara o Lead da campanha
+window.addEventListener("message", function (e) {
+  if (e.origin !== "https://calendly.com" || !e.data || e.data.event !== "calendly.event_scheduled" || agendou) return;
+  agendou = true;
+  if (window.fbq) { fbq("track", "Lead", { content_name: "Agendamento Calendly" }); fbq("track", "Schedule"); }
+  agenda.hidden = true;
+  ok.hidden = false;
 });
 
 // No celular, o botão fica fixo embaixo quando os outros dois saem da tela
